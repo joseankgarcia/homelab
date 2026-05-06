@@ -1,0 +1,60 @@
+services:
+  rest_server:
+    image: restic/rest-server:latest
+    container_name: rest_server
+    restart: unless-stopped
+    environment:
+      - name=value
+    volumes:
+      - ./restic/data:/data
+    networks:
+     - backup
+
+  restic:
+    image: restic/restic:latest
+    conainer_name: restic
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+    # Data You Are Backing Up
+      - /opt/docker:/backup-src/opt-docker:ro
+      - /mnt/share:/backup-src/mnt-share:ro
+
+    # Scripts and local cache
+      - ./restic/scripts:/scripts:ro
+      - ./restic/cache:/root/.cache/restic
+    entrypoint: ["/bin/sh", "-c", "sleep infinity"]
+    networks:
+      - backup
+    labels:
+      - ofelia.enabled: "true"
+      - ofelia.job-exec.backup.schedule: "@daily"
+      - ofelia.job-exec.backup.command: "/bin/sh /scripts/backup.sh" # daily backups
+      - ofelia.job-exec.prune.schedule: "@weekly"
+      - ofelia.job-exec.prune.command: "/bin/sh /scripts/prune.sh" # weekly prunes
+
+  ofelia:
+    image: mcuadros/ofelia:latest
+    container_name: ofelia
+    restart: unless-stopped
+    command: daemon --docker # read job definitions from Docker container labels **
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - backup
+
+  rclone:
+    image: rclone/rclone:latest
+    container_name: rclone
+    restart: "unless-stopped"
+    volumes:
+      - ./rclone/config:/config/rclone
+      - ./rest-server/data:/restic-repo:ro
+    entrypoint: ["sh", "-c", "sleep infinity"] # this makes the container idle instead of exiting immediately
+    networks:
+      - backup
+
+networks:
+    backup:
+      name: backup
