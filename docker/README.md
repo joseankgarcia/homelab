@@ -12,10 +12,10 @@ This stack overview documents the Docker images, containers, Compose files, and 
 
 ## Navigation
 - [Automation](https://github.com/joseankgarcia/homelab/tree/main/docker/automation)
-- [Proxy](https://github.com/joseankgarcia/homelab/blob/main/docker/proxy.md)
-- [Core](https://github.com/joseankgarcia/homelab/blob/main/docker/core.md)
-- [Services](https://github.com/joseankgarcia/homelab/blob/main/docker/services.md)
-- [Monitoring](https://github.com/joseankgarcia/homelab/blob/main/docker/monitoring.md)
-- [Backup & Discovery](https://github.com/joseankgarcia/homelab/blob/main/docker/backup&monitoring.md)
-- [RSS](https://github.com/joseankgarcia/homelab/blob/main/docker/rss.md)
-- [Media](https://github.com/joseankgarcia/homelab/blob/main/docker/media.md)
+- [Proxy](https://github.com/joseankgarcia/homelab/blob/main/docker/proxy)
+- [Core](https://github.com/joseankgarcia/homelab/blob/main/docker/core)
+- [Services](https://github.com/joseankgarcia/homelab/blob/main/docker/services)
+- [Monitoring](https://github.com/joseankgarcia/homelab/blob/main/docker/monitoring)
+- [Backup & Discovery](https://github.com/joseankgarcia/homelab/blob/main/docker/backup-discovery)
+- [RSS](https://github.com/joseankgarcia/homelab/blob/main/docker/rss)
+- [Media](https://github.com/joseankgarcia/homelab/blob/main/docker/media)
