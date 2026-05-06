@@ -1,6 +1,6 @@
 # Homelab Hardening Checklist
 
-> A concise checklist of core security controls used to harden the homelab environment.
+> A checklist of the security controls I have to ensure hardening of the homelab environment.
 
 ---
 
