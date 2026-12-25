@@ -1,46 +1,32 @@
 # Homelab Hardening Checklist
 
-> A checklist of the security controls I have to ensure hardening of the homelab environment.
+> A checklist of the security controls I use to harden the homelab environment, and their current status.
 
----
+The statuses are my own assessment. Container settings can be checked in this repository; network, SSH and MFA settings are configured outside it.
 
 ## Security Baseline
 
 | Control | Status | Notes |
 |---|---|---|
-| No Public Ingress | ✅ | Services are not directly exposed to the public internet |
+| No Public Ingress | ✅ | No ports are forwarded from the internet. Exception: n8n is published through an outbound Cloudflare Tunnel ([Automation Stack](../docker/automation)) |
 | Overlay Remote Access | ✅ | Remote access is handled through NetBird |
 | VLAN Segmentation | ✅ | Client, management, and services traffic are separated |
-| Management Isolation | ✅ | Router, switch, and admin interfaces are restricted to management access |
+| Management Isolation | ✅ | Router, switch, and DNS admin interfaces are restricted to management access. Container admin UIs are in the Services VLAN |
 | Firewall Rule Review | ✅ | Traffic is controlled between network zones |
 | DNS Filtering | ✅ | Pi-hole is used for DNS filtering |
-| Reverse Proxy Control | ✅ | Internal services are routed through a controlled proxy layer |
 | SSH Key Authentication | ✅ | Administrative access uses key-based authentication |
 | Container Stack Separation | ✅ | Services are organized into separate Docker stacks |
-| Centralized Monitoring | ✅ | Grafana, Prometheus, Loki, and Alertmanager provide visibility |
-| Log Collection | ✅ | Promtail collects service and container logs |
+| Centralized Monitoring | ✅ | Grafana, Prometheus, and Loki provide metrics and log visibility |
+| Log Collection | ✅ | Promtail collects host and container logs |
 | Configuration Versioning | ✅ | Compose files and documentation are tracked in Git |
-| Backup Planning | 🟡 | Backup strategy is being documented and expanded |
-| MFA for Admin Tools | 🟡 | MFA will be added where supported |
+| Reverse Proxy Control | 🟡 | Nginx Proxy Manager routes internal hostnames, but most services still publish host ports directly |
+| Alerting | 🟡 | Alertmanager is configured with a placeholder webhook; Prometheus alert rules are not configured yet |
+| Backup Planning | 🟡 | The restic backup stack is configured; the backup and prune job scripts are not in the repository yet |
+| MFA for Admin Tools | 🟡 | Authentik is the identity provider; MFA will be added to admin tools where supported |
 | Vulnerability Review | 🟡 | Periodic review process planned for services and containers |
 
----
+✅ Implemented · 🟡 In Progress
 
----
+Container-level privileges and known limitations are documented in the [Security Overview](./README.md#container-security-boundaries).
 
-## Legend
-
-| Symbol | Meaning |
-|---|---| 
-| ✅ | Implemented |
-| 🟡 |  In Progress |
-
----
-
-
-
-## Summary
-
-This homelab follows a private-by-default security model. Services are segmented by network role, administrative access is restricted, and remote connectivity is handled through an encrypted overlay network instead of direct public exposure.
-
-The goal of this checklist is to document practical security controls that improve resilience, reduce attack surface, and demonstrate secure infrastructure design.
+[Back to Security Overview](./README.md)

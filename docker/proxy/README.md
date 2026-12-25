@@ -1,154 +1,126 @@
 # Self-Hosted Docker Proxy Stack
 
+The Proxy stack is the access layer of the homelab. Nginx Proxy Manager (NPM) routes hostnames to internal services and manages SSL certificates, Pi-hole is the backup DNS server and DNS filter (the primary runs on the OrangePi), and the NetBird client connects the Docker VM to the WireGuard-based overlay used for remote access, without port forwarding or exposing the network to the public.
+
+*This page describes declared configuration, not verified operation.*
+
 ## This Stack Contains:
 
-* [Nginx Proxy Manager](https://github.com/NginxProxyManager/nginx-proxy-manager) a reverse proxy with a web-based UI for managing Nginx hosts, SSL certificates (via Let's Encrypt), and routing to internal services.
+| Service | Image | Ports | Role |
+|---|---|---|---|
+| [Nginx Proxy Manager](https://github.com/NginxProxyManager/nginx-proxy-manager) | ```jc21/nginx-proxy-manager``` | ```80```, ```443```, ```81``` (admin UI) | Reverse proxy with a web-based UI for proxy hosts and SSL certificates (via Let's Encrypt) |
+| [Pi-hole](https://github.com/pi-hole/pi-hole) | ```pihole/pihole``` | ```53``` (TCP/UDP), ```9081``` (HTTP UI), ```4443``` (HTTPS UI) | DNS server with network-wide filtering and local DNS records |
+| [NetBird](https://github.com/netbirdio/netbird) | ```netbirdio/netbird``` | host network | WireGuard-based mesh client that creates encrypted peer-to-peer connections; peers are managed in the [NetBird dashboard](https://app.netbird.io/peers) |
 
-* [PiHole](https://github.com/pi-hole/pi-hole) a self-hosted DNS, DHCP, and network-wide ad blocker with a web-based UI for filtering unwanted content. 
+### 🔄 How it fits together
+![Traffic Flow Diagram](../../assets/diagrams/Traffic-Flow-Diagram-Homelab.png)
 
-* [NetBird](https://github.com/netbirdio/netbird) a secure, self-hosted WireGuard-based mesh network that creates encrypted peer-to-peer connections between devices. All of this without requiring port forwarding or exposing your network to the public.
+*Editable source: [Traffic-Flow-Diagram-Homelab.drawio](../../assets/diagrams/Traffic-Flow-Diagram-Homelab.drawio)*
+
+* A local DNS record in Pi-hole points a hostname at NPM, and an NPM proxy host forwards it to the service. Both are set in the web UIs, so the live records are not in this repository.
+* NPM can reach Authentik by container name over the ```proxy``` network. Other services are reached on their published host ports.
+* NetBird runs with host networking, so overlay peers connect to the Docker VM itself.
 
 ---
 
 ## 📦 Setup Instructions
 
-#### 🔗 Networks
+### 🔗 Networks
 
-Create a network named proxy.
-```bash 
-docker network create proxy
-```
-> 'proxy' (external) network
-* All of these services are on the "proxy" network as labeled in the docker compose file.  
-* Shared external Docker network that allows NPM to connect to services in other stacks.
-* "proxy" must already exist, or a Proxy_default will get made.
+* NPM and Pi-hole join the external ```proxy``` network, which must already exist: ```docker network create proxy```. The Authentik containers in the [Core Stack](../core) also join it.
+* NetBird uses ```network_mode: host```.
 
-#### 📁 Volumes
+### 📁 Volumes
 
-* NPM Data ```./nginx/data``` : ```/data```
-* NPM Let's Encrypt ```./nginx/letsencrypt``` : ```/etc/letsencrypt```
-* Pihole ```./pihole/etc-pihole``` : ```/etc/pihole```
-* Pihole ```./pihole/etc-dnsmasq.d``` : ```/etc/dnsmasq.d```
-* NetBird ```./netbird/netbird-client``` : ```/etc/netbird```
-* Ensure these folders exist and are writable.
+| Service | Host path | Container path |
+|---|---|---|
+| Nginx Proxy Manager | ```./nginx/data``` | ```/data``` |
+| Nginx Proxy Manager | ```./nginx/letsencrypt``` | ```/etc/letsencrypt``` |
+| Pi-hole | ```./pihole/etc-pihole``` | ```/etc/pihole``` |
+| Pi-hole | ```./pihole/etc-dnsmasq.d``` | ```/etc/dnsmasq.d``` |
+| NetBird | ```./netbird/netbird-client``` | ```/etc/netbird``` |
 
-Create a suitable directory for the docker proxy stack:
+### 🔑 Environment
+
+Start from [.env.example](./.env.example):
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| ```NPM_DNS``` | Nginx Proxy Manager | DNS server the NPM container resolves with |
+| ```FTLCONF_webserver_api_password``` | Pi-hole | Web UI password |
+| ```FTLCONF_dns_listeningMode``` | Pi-hole | ```all``` answers queries from any origin (see [Security Notes](#-security-notes)) |
+| ```TZ``` | Pi-hole | Time zone |
+| ```NB_SETUP_KEY``` | NetBird | Setup key that registers this peer ([how to create one](https://docs.netbird.io/how-to/register-machines-using-setup-keys)) |
+
+### 🚀 Deploy
+
+Follow [Deploying a Stack](../README.md#deploying-a-stack) in ```/opt/docker/proxy``` with these folders:
+
 ```bash
-cd
-sudo mkdir /opt/docker/proxy
-cd /opt/docker/proxy
+sudo mkdir nginx pihole netbird
 ```
 
-Create volume paths for docker proxy stack:
-```bash
-sudo mkdir nginx
-sudo mkdir pihole
-sudo mkdir netbird
-```
-
-Create the docker-compose.yml:
-```bash
-cd /opt/docker/proxy
-sudo nano docker-compose.yml
-```
-> refer to docker-compose.yml
-
-Retrieve the NetBird Setup Key:
-```bash
-https://docs.netbird.io/how-to/register-machines-using-setup-keys
-```
-
-#### 🔑 Environment
-Create .env file to contain the environment variables
-```bash
-cd /opt/docker/proxy
-sudo nano .env
-# refer to .env_example
-```
-
-Start the Docker Stack:
-```bash
-docker compose up -d
-```
+All three services have healthchecks; confirm with ```docker compose ps``` that they become healthy.
 
 ---
 
-## 🌍 Access the Web UI's
+## ⚙️ Configuration
 
-### [Nginx Proxy Manager UI](https://localhost:81)
-* Default User: ```admin@example.com```
-* Default Pass: ```changeme```
+### Nginx Proxy Manager: Adding Proxy Hosts
+Open the admin UI on port ```81```. If it asks for a default login, use ```admin@example.com``` / ```changeme```, and set your own credentials straight away. Then, for each internal service:
 
-#### Adding Proxy Hosts to NPM:
-<img src="https://github.com/Craqve/media-stack/blob/main/images/Proxy%20Host%20NPM.png" alt="App screenshot" width="600">
+1. Go to **Hosts > Proxy Hosts** and choose **Add Proxy Host**.
+2. Fill in the domain name, the scheme the service uses (usually ```http```), and where to forward to.
+3. Turn on **Websockets Support** if the service needs it, as n8n, Authentik and Obsidian do.
+4. For HTTPS, open the **SSL** tab, request or select a certificate and turn on **Force SSL**. Let's Encrypt cannot reach a homelab without forwarded ports, so use **DNS Challenge** with a domain you own.
 
-#### Select a New Proxy Host:
-<img src="https://github.com/Craqve/media-stack/blob/main/images/Proxy%20Host%20Info.png" alt="App screenshot" width="600">
-
-#### Basic Nginx Proxy Manager Example Records:
+Example record:
 * Domain Name: ```npm.local```
-* IP Address: ```192.168.1.10```
-* Network Port: ```81```
+* Forward Hostname / IP: ```192.168.1.10```
+* Forward Port: ```81```
 
+For a service on the ```proxy``` network, use its service name instead of the IP address, for example ```authentik-server``` and port ```9000```.
 
+### Pi-hole: Local DNS Records
+Log in to the web UI with ```FTLCONF_webserver_api_password``` and go to **Settings > Local DNS Records**. Enter the hostname and the IP address of Nginx Proxy Manager, and add the record.
 
-### [PiHole UI](https://localhost:9081) 
-* Pass: ```FTLCONF_webserver_api_password``` ```# refer to .env specified pass```
-
-#### Direct to Local DNS Records on PiHole:
-<img src="https://github.com/Craqve/media-stack/blob/main/images/PiHole%20Start.png" width="600">
-
-#### Add Local DNS Records:
-<img src="https://github.com/Craqve/media-stack/blob/main/images/PiHole%20DNS%20Record.png" width="600">
-
-#### Basic PiHole Local DNS Example Records:
+Example record:
 * Domain: ```npm.local```
 * IP Address: ```192.168.1.10```
 
+Clients use the primary Pi-hole on the OrangePi, so add the record there as well.
 
+### NetBird
+Log in to the [NetBird dashboard](https://app.netbird.io/peers) with the same email as the initial login. The Docker VM appears as a peer once the container registers with ```NB_SETUP_KEY```.
 
+*The proxy host and DNS steps are based on the Craqve/media-stack project, which is no longer online.*
 
+---
 
-### [NetBird UI](app.netrbird.io/peers) 
-#### Login Via Email (Same as Initial Login)
+## 🌍 Access the Web UIs
 
+| Service | URL |
+|---|---|
+| Nginx Proxy Manager | ```http://<docker-vm>:81``` |
+| Pi-hole | ```http://<docker-vm>:9081/admin``` |
+| NetBird | [app.netbird.io](https://app.netbird.io/peers) |
 
-## 🔐 Security Notes 
+---
 
-#### Test changes before implementing in production ####
+## 🔐 Security Notes
 
-### General
-- Avoid using ```:latest``` tags in production, instead use a pinned version. 
-- Restrict exposed ports to only what is required:
-- - Keep NPM Admin UI ```:81``` private on localhost
-- - Never expose Pi-Hole DNS ```:53``` to the internet, local use only. 
-- Use strong credentials and rottate secrests on a regular basis. 
+*Test changes before implementing in production.*
 
-### Least Privilege
-- Only grant container capabilities that are strictly required (```NET_ADMIN```, ```SYS_TIME```, ```SYS_NICE```, etc.)\
-- Prefer to enable read-only file mounts and resrict volumes permissions (600/700)
-- Avoid running containers as root if the image supports a non-root user. 
+- **Admin UIs**: keep the NPM admin UI ```:81``` and the Pi-hole UI on trusted networks and block them from WAN traffic.
+- **DNS**: never expose ```:53``` to the internet. With ```FTLCONF_dns_listeningMode=all``` Pi-hole answers any origin, so the gateway firewall must keep it off the WAN, or use a more restrictive listening mode.
+- **Host firewall**: use host firewall rules to enforce zero-trust access and keep internal Docker networks private.
+- **TLS**: enforce strong TLS settings on proxy hosts (disable TLS 1.0/1.1, enable HSTS).
+- **Privileges**: NetBird runs with host networking and three added capabilities, and Pi-hole with one ([full list](../../security/README.md#container-security-boundaries)). Grant only what is required, prefer read-only mounts and restrictive volume permissions (600/700), and avoid running containers as root where the image supports a non-root user.
+- **NetBird peers**: review the peer list regularly and rotate setup keys.
+- **Images**: all three services track ```:latest```. Pin versions in production, patch regularly and follow upstream image advisories.
+- **Secrets**: do not commit ```.env``` files, prefer encrypted secrets over plain environment variables, and rotate credentials on a regular basis.
+- **Monitoring**: watch logs and DNS traffic for suspicious activity.
 
-### Secrets & Environment
-- Do not commit ```.env``` files to version control.
-- Store credentials using encrypted secrets rather than storing directly in plain env var text.
+---
 
-### Service Security
-- Nginx Proxy Manager 
-- - Restrict admin access to trusted networks
-- - Enforce strong TLS settings (disable TLS 1.0/1.1, enable HSTS)
-- Pi-Hole
-- - Disable  open resolver behavior
-- - Limit UI to trusted hosts
-- NetBird
-- - Host networking grants high privilges, ensure peer trust and key rotation. 
-
-### Network & Firewall
-- Block NPM admin port ```:81``` and Pi-Hole UI from WAN traffic
-- Use host firewall rules to enforce zero-trust access
-- Keep internal Docker networks private
-
-### Maintenance 
-- Patch regularly and implementn upstream image advisories. 
-- Montitor logs and DNS traffic for suspicious activity.
-- Review peer/devices lists for NetBird  regularly.
+[Back to Stack Overview](../README.md)

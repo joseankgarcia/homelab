@@ -21,6 +21,8 @@ services:
       timeout: 10s
       start_period: 60s
       retries: 3
+    cpus: "0.50"
+    mem_limit: 512m
   
 volumes:
   freshrss_data:
