@@ -12,6 +12,8 @@ services:
     volumes:
       - ./nginx/data:/data
       - ./nginx/letsencrypt:/etc/letsencrypt
+    dns:
+      - ${NPM_DNS}
     env_file:
         - .env
     security_opt:
@@ -22,7 +24,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 90s
-      
+    cpus: "1.00"
+    mem_limit: 512m
+
   pihole:
     container_name: pihole
     image: pihole/pihole:latest
@@ -34,8 +38,8 @@ services:
       - "53:53/udp"
       - "9081:80/tcp"
       - "4443:443/tcp"
-       - "67:67/udp"
-       - "123:123/udp"
+      # - "67:67/udp"
+      # - "123:123/udp"
     env_file:
       - .env
     volumes:
@@ -47,6 +51,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    cpus: "0.75"
+    mem_limit: 512m
     cap_add:
       - SYS_TIME
 
@@ -70,6 +76,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+    cpus: "1.00"
+    mem_limit: 512m
 
 networks:
     proxy:

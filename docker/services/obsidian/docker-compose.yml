@@ -1,0 +1,18 @@
+services:
+  obsidian:
+    image: lscr.io/linuxserver/obsidian:latest
+    container_name: obsidian
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/New_York
+      - RESTART_APP=true
+      - DISABLE_CLOSE_BUTTON=true
+      - SELKIES_UI_SIDEBAR_SHOW_APPS=false
+    volumes:
+      - ./obsidian-config:/config
+      - /mnt/share:/vault:rw
+    ports:
+      - 3003:3000
+    shm_size: "1gb"
+    restart: unless-stopped

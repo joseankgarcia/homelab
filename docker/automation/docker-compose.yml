@@ -3,10 +3,12 @@ services:
     container_name: n8n-server
     image: n8nio/n8n:latest
     restart: always
+    networks:
+      - automation
     ports:
       - "5678:5678"
     volumes:
-      - ./data:/root/.n8n
+      - ./data:/home/node/.n8n
       - ./files:/files
     env_file:
       - .env
@@ -19,6 +21,8 @@ services:
     container_name: n8n-db
     image: postgres:15
     restart: always
+    networks:
+      - automation
     env_file:
       - .env
     volumes:
@@ -29,3 +33,14 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared-n8n
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+
+networks:
+  automation:
+    name: automation
+    driver: bridge

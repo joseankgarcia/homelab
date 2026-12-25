@@ -1,0 +1,54 @@
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 0
+
+common:
+  # replaces old `common.path`
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: boltdb-shipper
+      object_store: filesystem        # chunks + index in the same store (required in 3.x)
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+        # optional; defaults to "index/", but showing it explicitly matches 3.x guidance
+        path_prefix: index/
+
+storage_config:
+  # chunks + shipper cache live under /loki (mount this path as a volume)
+  filesystem:
+    directory: /loki/chunks
+  boltdb_shipper:
+    active_index_directory: /loki/index
+    cache_location: /loki/boltdb-cache
+    # DO NOT set shared_store here in 3.x (it was removed)
+
+limits_config:
+  # 7 Days
+  retention_period: 168h
+  ingestion_rate_mb: 8
+  ingestion_burst_size_mb: 16
+  max_streams_per_user: 4000
+  # use 0s (no cap) or set to 168h to align with retention
+  max_query_lookback: 0s
+  allow_structured_metadata: false
+
+# Compactor now needs delete_request_store when retention is enabled
+compactor:
+  working_directory: /loki/compactor
+  delete_request_store: filesystem
+
+# optional; keep minimal in 3.x to avoid conflicts with moved settings
+query_range:
+  parallelise_shardable_queries: true

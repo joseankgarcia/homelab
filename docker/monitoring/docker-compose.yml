@@ -22,6 +22,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    cpus: "1.00"
+    mem_limit: 2g
     networks:
       - monitoring
 
@@ -47,6 +49,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    cpus: "0.50"
+    mem_limit: 512m
     networks:
       - monitoring
 
@@ -68,6 +72,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    cpus: "0.25"
+    mem_limit: 256m
     networks:
       - monitoring
 
@@ -82,7 +88,7 @@ services:
       - --path.sysfs=/host/sys
       - --path.rootfs=/host
       # ignore common virtual mounts to keep noise down
-      - --collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc)($|/)
+      - --collector.filesystem.ignored-mount-points=^/(sys|proc|dev|host|etc)($$|/)
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
@@ -94,6 +100,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    cpus: "0.20"
+    mem_limit: 128m
     networks:
       - monitoring
 
@@ -114,6 +122,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    cpus: "0.50"
+    mem_limit: 512m
     networks:
       - monitoring
   
@@ -128,12 +138,9 @@ services:
     command:
       - -config.file=/etc/loki/config.yaml
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3100/ready"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-      start_period: 60s
+    # No healthcheck: the official image has no shell or wget to run one. Readiness is at http://localhost:3100/ready.
+    cpus: "1.00"
+    mem_limit: 1.5g
     networks:
       - monitoring
 
@@ -147,6 +154,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro # Communication to other docker containers
     command: -config.file=/etc/promtail/config.yaml
     restart: unless-stopped
+    cpus: "0.50"
+    mem_limit: 512m
     networks:
       - monitoring
     
@@ -159,6 +168,8 @@ services:
       - ./postgres/data:/var/lib/postgresql/data
     ports:
       -  "5432:5432"
+    cpus: "0.75"
+    mem_limit: 1g
     networks:
       - monitoring
     healthcheck:
@@ -176,6 +187,9 @@ services:
       - ./pgadmin/data:/var/lib/pgadmin
     ports:
       - "8888:80"
+    restart: unless-stopped
+    cpus: "0.50"
+    mem_limit: 512m
     networks:
       - monitoring
     healthcheck:
@@ -186,6 +200,7 @@ services:
 
 networks:
   monitoring:
+    name: monitoring
     driver: bridge
 
 volumes:

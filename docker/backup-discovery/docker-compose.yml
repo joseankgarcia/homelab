@@ -3,8 +3,6 @@ services:
     image: restic/rest-server:latest
     container_name: rest_server
     restart: unless-stopped
-    environment:
-      - name=value
     volumes:
       - ./restic/data:/data
     networks:
@@ -12,7 +10,7 @@ services:
 
   restic:
     image: restic/restic:latest
-    conainer_name: restic
+    container_name: restic
     restart: unless-stopped
     env_file:
       - .env
@@ -28,11 +26,12 @@ services:
     networks:
       - backup
     labels:
-      - ofelia.enabled: "true"
-      - ofelia.job-exec.backup.schedule: "@daily"
-      - ofelia.job-exec.backup.command: "/bin/sh /scripts/backup.sh" # daily backups
-      - ofelia.job-exec.prune.schedule: "@weekly"
-      - ofelia.job-exec.prune.command: "/bin/sh /scripts/prune.sh" # weekly prunes
+      ofelia.enabled: "true"
+      # These jobs require backup.sh and prune.sh in ./restic/scripts; neither script is in this repository.
+      ofelia.job-exec.backup.schedule: "@daily"
+      ofelia.job-exec.backup.command: "/bin/sh /scripts/backup.sh" # daily backups
+      ofelia.job-exec.prune.schedule: "@weekly"
+      ofelia.job-exec.prune.command: "/bin/sh /scripts/prune.sh" # weekly prunes
 
   ofelia:
     image: mcuadros/ofelia:latest
@@ -50,7 +49,7 @@ services:
     restart: "unless-stopped"
     volumes:
       - ./rclone/config:/config/rclone
-      - ./rest-server/data:/restic-repo:ro
+      - ./restic/data:/restic-repo:ro
     entrypoint: ["sh", "-c", "sleep infinity"] # this makes the container idle instead of exiting immediately
     networks:
       - backup

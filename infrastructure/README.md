@@ -1,17 +1,31 @@
 # Infrastructure Overview
 
-This infrastructure overview defines the rack layout, hardware specifications, storage, and VLAN design components of the homelab.
+The homelab runs on two servers in an enclosed rack. The primary server is a bare-metal Proxmox host that runs the storage platform (TrueNAS) and the Docker container host (Debian) as virtual machines. The secondary server is an OrangePi running Armbian, which handles the DNS queries for the homelab. Storage and containers are isolated from each other as VMs but share one physical host; only the primary DNS runs on separate hardware.
 
-The homelab’s primary server is managed through Proxmox, which is the virtual environment host for other hosts on the bare metal proxmox machine. This houses my storage architecture (TrueNAS) and Docker containers (Debian). The other secondary server is managed using an Orange Pi with the operating system being Armbian-based for compatibility with the OrangePi; this handles the DNS queries for the homelab.
+*This page describes documented design, not verified operation.*
 
-Routing is handled at the gateway, and remote access into the homelab is handled through the zero-trust mesh network. Both of these are accessible through their own admin interface, with the option to tweak and change. All infrastructure services are designed with the idea of security, isolation, and resilience in mind, an attempt to reflect enterprise-grade principles. 
+![Homelab Architecture](../assets/diagrams/Homelab-Architecture-Diagram-Homelab.png)
 
+*Editable source: [Homelab-Architecture-Diagram-Homelab.drawio](../assets/diagrams/Homelab-Architecture-Diagram-Homelab.drawio)*
 
-## Navigation
-- [Rack Layout](https://github.com/joseankgarcia/homelab/blob/main/infrastructure/rack-layout.md)
-    - [Diagram](https://github.com/joseankgarcia/homelab/blob/main/infrastructure/rack-layout.md/#diagram)
-- [Hardware](https://github.com/joseankgarcia/homelab/blob/main/infrastructure/hardware.md)
-    - [Primary Server](https://github.com/joseankgarcia/homelab/blob/main/infrastructure/hardware.md#primary-server)
-    - [Secondary Server](https://github.com/joseankgarcia/homelab/blob/main/infrastructure/hardware.md#secondary-server)
-- [Storage](https://github.com/joseankgarcia/homelab/blob/main/infrastructure/storage-architecture.md)
-- [VLAN Design](https://github.com/joseankgarcia/homelab/blob/main/infrastructure/vlan-design.md)
+## Platform
+
+| Host | Role | Platform | Resources |
+|---|---|---|---|
+| Primary Server | Hypervisor | [Proxmox VE](https://www.proxmox.com/en/proxmox-virtual-environment) on bare metal | Xeon E5-2620 v3, 128GB DDR4 ECC, 1TB NVMe boot drive, 2 × 4TB HDD |
+| TrueNAS VM | Storage: mirrored data vdev, SMB shares | [TrueNAS](https://www.truenas.com/) | 50GB system disk, both 4TB HDDs passed through |
+| Docker VM | Container host for the [Docker stacks](../docker/README.md) | [Debian](https://www.debian.org/) | 200GB system disk, TrueNAS share mounted at ```/mnt/data``` |
+| Secondary Server | DNS (Pi-hole) | [Armbian](https://www.armbian.com/) on an OrangePi | H616, 512MB, 16GB MicroSD |
+
+**Single points of failure:** both VMs and their system disks depend on the one Proxmox host and its NVMe drive. The TrueNAS mirror covers the loss of one data disk, not of the host. The [backup Pi-hole](../networking/README.md#dns) runs on the Docker VM, so it can cover an OrangePi failure but goes down with the Proxmox host. How clients switch to it is not documented yet.
+
+## Documentation
+
+| Document | Covers |
+|---|---|
+| [Hardware](./hardware.md) | Specifications and workloads of each server, network and physical infrastructure, power estimates |
+| [Rack Layout](./rack-layout.md) | Order of the equipment in the rack, diagram and photos |
+| [Storage Architecture](./storage-architecture.md) | Disk layout per host, TrueNAS data protection, Docker stack mounts |
+| [Networking](../networking/README.md) | Network devices, VLAN design, DNS and traffic paths |
+
+[Back to Homelab](../README.md)

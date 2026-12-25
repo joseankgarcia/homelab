@@ -1,0 +1,72 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+    # Optional smoothing to avoid bursts:
+    batchwait: 1s
+    batchsize: 1048576
+    backoff_config:
+      min_period: 500ms
+      max_period: 5s
+
+scrape_configs:
+  - job_name: varlogs
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: varlogs
+          # This glob also includes /var/log/syslog.
+          __path__: /var/log/*log
+          __path_exclude__: /var/log/fontconfig.log
+      - targets: [localhost]
+        labels:
+          job: varlogs
+          __path__: /var/log/messages
+    pipeline_stages:
+      - regex:
+          expression: '^[A-Z][a-z]{2}\s+\d+\s+\d+:\d+:\d+\s+\S+\s+(?P<program>[a-zA-Z0-9._-]+)'
+      - labels:
+          program: program
+
+  # DOCKER containers (JSON logs)
+  - job_name: containers
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: docker
+          __path__: /var/lib/docker/containers/*/*-json.log
+    pipeline_stages:
+      # Parse docker JSON
+      - json:
+          expressions:
+            log: log
+            stream: stream
+            attrs: attrs
+      - labels:
+          stream: stream
+      # Extract labels from attrs
+      - regex:
+          source: attrs
+          expression: '.*"container_name":"(?P<container_name>[^"]+)"'
+      - regex:
+          source: attrs
+          expression: '.*"com\.docker\.compose\.service":"(?P<compose_service>[^"]+)"'
+      - labels:
+          container_name: container_name
+          compose_service: compose_service
+      # Drop noisy compose services AFTER labels exist
+      - match:
+          selector: '{compose_service=~"healthcheck|watchtower"}'
+          stages:
+            - drop:
+                source: log
+                expression: ".*"
+                drop_counter_reason: noisy_compose_services
+      # Replace the line with the actual message
+      - output:
+          source: log
